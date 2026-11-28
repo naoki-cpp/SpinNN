@@ -1,0 +1,42 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Local research material and generated run artifacts
+/papers/
+/analysis/simulations/
+/notes/to-acquire.md
+/notes/literature-requests.json
+/notes/.paper-survey/
+/notes/.research-planning/
+*.log
+.ipynb_checkpoints/
+
+# Private workspace and deployment files
+/.agents/
+/AGENTS.md
+/.codex/
+/.aws/
+/jlab.ps1
+/analysis/orbit_full_control_benchmark.sh
+/analysis/orbit_full_exchange_benchmark.sh
+/sites/
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
+
+# Downloaded models, adapters, and experiment archives
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.tar.gz

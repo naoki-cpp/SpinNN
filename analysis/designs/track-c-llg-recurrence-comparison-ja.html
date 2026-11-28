@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track C｜LLGと汎用再帰の比較</title>
+<style>
+:root{color-scheme:light;--ink:#172a33;--muted:#465f69;--line:#c9dcdf;--accent:#075d62;--paper:#fff;--soft:#eaf5f3}
+*{box-sizing:border-box}body{margin:0;background:#f5f8f8;color:var(--ink);font:16px/1.75 system-ui,"Yu Gothic UI",sans-serif}main{max-width:910px;margin:auto;padding:32px 20px 64px}header,section{background:var(--paper);padding:clamp(18px,4vw,36px);border:1px solid var(--line);border-radius:16px;margin-bottom:18px}header{border-top:5px solid var(--accent)}h1,h2,h3{line-height:1.35;margin:0 0 12px}h1{font-size:clamp(1.65rem,5vw,2.7rem)}h2{font-size:1.4rem}h3{font-size:1rem}p{margin:0 0 12px}p:last-child{margin-bottom:0}a{color:var(--accent)}.status{font-weight:700;color:var(--accent)}.flow{margin:18px 0;text-align:center}.node,.branch{background:var(--soft);border:1px solid var(--line);padding:12px;border-radius:10px}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.arrow{color:var(--accent);font-weight:700}.small{color:var(--muted)}table{border-collapse:collapse;width:100%}th,td{padding:8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--soft)}li+li{margin-top:7px}@media(max-width:520px){.split{grid-template-columns:1fr}main{padding-inline:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>LLGの履歴は、系列の記憶に役立つか？</h1>
+<p>小型Transformerに追加した状態更新を比較し、LLGが汎用的な再帰よりも離れたトークンを覚えやすいか調べます。</p>
+<p class="status">小型モデルで履歴の効果を調べる補助実験・計画段階</p>
+<p>主比較は、共通のQwen3.5-9Bを土台とする、Orbit-9Bの疑似量子回路版と回路をLLGに差し替えた版です。</p>
+</header>
+
+<section aria-labelledby="architecture">
+<h2 id="architecture">比較する構成</h2>
+<div class="flow" role="group" aria-label="同じTransformerの出力から、LLGと汎用再帰の一方を通り、同じ読み出し構造で記号を予測する">
+<div class="node">同じ凍結Transformer → トークンを状態更新用の入力へ変換</div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="split">
+<div class="branch"><h3>LLG</h3>トークンで与えた場に沿ってスピンが歳差運動・緩和し、更新後の向きを次のトークンへ持ち越します。</div>
+<div class="branch"><h3>汎用の選択的再帰</h3>前の状態と現在の入力を混ぜます。前の状態をどれだけ残すかは現在のトークンで変えます。</div>
+</div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="node">同じ読み出し構造 → 過去の記号を予測</div>
+</div>
+<p>入力と出力の変換構造、学習データ、学習量をそろえます。各方式は同じ構造の変換を個別に学習します。LLGは無次元の状態更新として扱います。</p>
+</section>
+
+<section>
+<h2>何を覚えさせるか</h2>
+<p>系列の途中でマーカー直後に現れた記号を、末尾のクエリに対して答えさせます。記号からクエリまでの遅延を変えると、どの距離で記憶が崩れるかが分かります。</p>
+<table>
+<thead><tr><th scope="col">設定</th><th scope="col">計画値</th></tr></thead>
+<tbody><tr><td>文脈長と遅延</td><td>文脈長24トークン。遅延は4、10、18トークン</td></tr>
+<tr><td>LLGの状態</td><td>8個の単位スピン</td></tr>
+<tr><td>汎用再帰の状態</td><td>主比較は24成分。スピンの自由度に合わせた16成分でも確認</td></tr>
+<tr><td>評価の規模</td><td>3シード、各遅延・各シードで1,024系列</td></tr></tbody>
+</table>
+</section>
+
+<section>
+<h2>差が生じた理由を調べる</h2>
+<ul>
+<li><strong>Transformer単体</strong>で、追加の状態更新なしに解ける程度を測ります。</li>
+<li><strong>毎トークンでリセットするLLG</strong>で、同じLLG更新から履歴を除いた場合を測ります。</li>
+<li><strong>保持率が一定の再帰と、入力で変わる再帰</strong>を比べ、選択的に状態を残すことの効果を測ります。</li>
+<li><strong>持ち越し版LLGと選択的再帰</strong>を比べ、LLGの状態更新にすることで追加の利点が出るかを調べます。</li>
+</ul>
+<p class="small">持ち越す状態は、独立した評価系列の境界ではすべて初期化します。本評価の前に、正解を直接取り出す対照で100%になること、シャッフルした正解では偶然水準にとどまること、学習済みの構成が最短遅延で偶然水準を上回ることを確認します。</p>
+</section>
+
+<section>
+<h2>小型モデルで履歴の効果を判断する基準</h2>
+<ol>
+<li>遅延10・18トークンの平均で、持ち越し版LLGが選択的再帰を<strong>3パーセントポイント以上</strong>上回る。</li>
+<li>同じ長遅延の比較で、<strong>3シードすべて</strong>で差がプラスになる。</li>
+<li>持ち越し版LLGが毎トークンでリセットするLLGを上回る。</li>
+</ol>
+<p>以上はJupyterLabのCPUで行う小規模試験の暫定基準です。この基準は小型モデルでの履歴効果を判断するためのものです。Orbit-9BとLLG版の主比較では、同じ10タスクを同じ設問・評価条件・採点で比較します。GSM8Kを評価する場合は、モデル間でプロンプト・生成条件・最終回答の抽出規則をそろえます。</p>
+<p><a href="track-c-llg-recurrence-comparison.md">英語の実験計画書</a> · <a href="../../notes/track-c-prior-work.md#selective-recurrence-and-gsm8k-evaluation-controls">文献に基づく比較条件</a></p>
+</section>
+</main>
+</body>
+</html>

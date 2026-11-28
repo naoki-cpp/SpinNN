@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track C｜リング結合とLLGの記憶</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef5f4;color:#162c32;font:16px/1.7 system-ui,"Yu Gothic UI",sans-serif}main{max-width:900px;margin:auto;padding:24px 14px 52px}header,section{background:white;border:1px solid #c1d8d5;border-radius:15px;padding:clamp(16px,4vw,32px);margin-bottom:14px}header{border-top:5px solid #075d60}h1,h2{line-height:1.35;margin:0 0 .65em}h1{font-size:clamp(1.6rem,5vw,2.65rem)}h2{font-size:1.35rem}p{margin:.65em 0}a{color:#075d60}nav{display:flex;gap:1em;flex-wrap:wrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.panel,th{background:#e7f3f1}.panel{padding:12px;border-radius:10px}pre{margin:auto;width:max-content;line-height:1.35;font-size:1.2rem;color:#075d60}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #c1d8d5;padding:8px;vertical-align:top}li+li{margin-top:.4em}@media(max-width:520px){.grid{grid-template-columns:1fr}td,th{padding:5px;font-size:.9rem}}
+</style>
+</head>
+<body><main>
+<header>
+<h1>スピン結合はLLGの記憶を変えるか</h1>
+<p>小型の凍結Transformerで、リング結合の符号によって「何トークン前まで思い出せるか」が変わるかを調べます。</p>
+<p><strong>遅延検索の6条件比較は計画段階です。</strong> Orbit-9BとLLG版の公開タスク比較は、同じ仕組みを言語モデルで評価する応用例です。</p>
+<nav aria-label="目次"><a href="#ring">リング構成</a><a href="#design">比較条件</a><a href="#run">実行条件</a><a href="#decision">判定</a></nav>
+</header>
+<section id="ring">
+<h2>8個のスピンをリングにつなぐ</h2>
+<div class="grid">
+<div class="panel"><pre role="img" aria-label="スピン0から7を順に結び、7から0に戻る">
+0 ─ 1 ─ 2
+│       │
+7       3
+│       │
+6 ─ 5 ─ 4</pre></div>
+<div class="panel">各スピンは左右の隣の向きを受け取ります。入力から作る駆動場に交換場を足し、8個のスピンを同時に更新します。各スピンの横成分を2つずつ、計16成分読み出します。</div>
+</div>
+<p><strong>有効場</strong>　<strong>h</strong><sub>i</sub> = <strong>h</strong><sub>drive,i</sub> + (J / 2)(<strong>m</strong><sub>i−1</sub> + <strong>m</strong><sub>i+1</sub>)</p>
+<p>Jが正なら隣とそろう方向、負なら逆を向く方向の交換場が加わります。全スピンを +z にそろえて開始するため、負の結合で交互配列になるとは限りません。計算は無次元です。</p>
+</section>
+<section id="design">
+<h2>結合と履歴を6条件で比較する</h2>
+<table><thead><tr><th scope="col">結合</th><th scope="col">リセット</th><th scope="col">持ち越し</th></tr></thead>
+<tbody><tr><th scope="row">J = 0</th><td>独立スピン、毎トークン初期化</td><td>独立スピン、直前の状態を維持</td></tr>
+<tr><th scope="row">J = +0.2</th><td>強磁性的結合、毎トークン初期化</td><td>強磁性的結合、直前の状態を維持</td></tr>
+<tr><th scope="row">J = −0.2</th><td>反強磁性的結合、毎トークン初期化</td><td>反強磁性的結合、直前の状態を維持</td></tr></tbody></table>
+<p>リセット版同士の差から、結合で1トークン内の入力がどう混ざるかを調べます。各Jで「持ち越し − リセット」を計算し、その差が結合なしからどれだけ変わるかを見ると、結合が履歴に与える影響を測れます。状態サイズと学習パラメータ数をそろえた選択的再帰も比較します。</p>
+</section>
+<section id="run">
+<h2>実行条件</h2>
+<ul>
+<li>CPUで、4・10・18トークン前の記号を当てる。3シード（11、22、33）で、各遅延・各シードに1,024系列を使う。</li>
+<li>小型Transformer本体の重みを固定し、挿入位置、射影の構造、学習データ、更新数を使う。独立した系列の開始時には全条件で状態を初期化する。</li>
+<li>ダンピングは0.02。結合ありは1トークンを8分割して計算し、学習後の状態で16・64分割と照合する。8分割と64分割の最大成分差が0.001を超えたら刻みを細かくする。</li>
+<li>学習・調整・最終評価の系列を分ける。正解の直接読み出しが100%、シャッフルした正解が偶然水準になることを確かめる。</li>
+</ul>
+<p>予備試験の作業枠は30分、RAM 2 GB、出力10 MBです。最初のシードで実測します。既存のARC-Easy・BoolQ各32問のリング評価とは別の試験です。</p>
+</section>
+<section id="decision">
+<h2>結果から何を判断するか</h2>
+<p><strong>遅延10・18の平均で、結合による履歴効果の変化が3パーセントポイント以上あり、3シードで方向がそろえば、本評価の候補にします。</strong> 正答率、同じ設問での正誤の変化、隣接スピンの横成分の相関を記録します。</p>
+<ul>
+<li>リセット版でも同じ改善が出れば、1トークン内の混合に焦点を当てます。</li>
+<li>汎用再帰でも同程度なら、LLG固有の利点は未確認です。</li>
+</ul>
+<h2>確認済みの結果</h2>
+<p>リングの数値チェックでは、4分割から8分割にすると64分割に対する誤差が約4分の1になりました。MMLUのOrbit版と独立スピンのリセットLLG版の差は14,042問中2問でした。</p>
+<p><a href="../orbit-public-benchmark.md#signed-nearest-neighbor-exchange-pilot">実行仕様・数値検証</a> · <a href="../orbit_llg.py">リングの実装</a> · <a href="../../notes/track-c-prior-work.md#selective-recurrence-and-gsm8k-evaluation-controls">関連文献</a></p>
+</section>
+</main></body></html>

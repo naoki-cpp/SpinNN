@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLG｜回る、そろう、記憶する</title>
+<style>
+:root{color-scheme:dark;--bg:#101622;--panel:#1a2332;--line:#35435a;--ink:#f2f5fb;--muted:#b0bdd1;--cyan:#72e7d1;--gold:#ffd489}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 system-ui,sans-serif}main{max-width:1000px;padding:48px 22px 60px;margin:auto}h1,h2{line-height:1.25;margin:0 0 16px}h1{font-size:clamp(32px,6vw,57px);letter-spacing:-.045em}h2{font-size:24px}p{margin:10px 0 16px}.eyebrow{letter-spacing:.14em;color:var(--cyan);font-size:13px;font-weight:700}.lead,.muted{color:var(--muted)}.lead{max-width:690px}a{color:var(--cyan)}section{margin-top:35px}.panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:20px}.demo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}.controls{display:grid;align-content:center;gap:16px}.controls label{display:block;font-weight:650}.controls output{float:right;color:var(--cyan);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:var(--cyan)}button{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font:inherit;cursor:pointer}button:hover{border-color:var(--cyan)}button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}.formula{overflow:auto;font:clamp(15px,2.5vw,23px)/1.8 ui-monospace,monospace;white-space:nowrap}.terms{display:grid;grid-template-columns:1fr 1fr;gap:16px}.term{margin:0;border-left:3px solid var(--cyan);padding-left:12px}.term:last-child{border-color:var(--gold)}svg{display:block;width:100%;height:auto}.legend{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}.cyan{color:var(--cyan)}.gold{color:var(--gold)}.token-controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.token-controls button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}.readout{font-variant-numeric:tabular-nums}.stack{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:12px 0;font-size:14px}.stack span{border:1px solid var(--line);padding:4px 8px;border-radius:6px}.stack b{color:var(--cyan)}footer{border-top:1px solid var(--line);margin-top:35px;padding-top:16px;font-size:14px}@media(max-width:650px){main{padding-top:26px}.demo,.terms{grid-template-columns:1fr}.panel{padding:14px}}
+</style>
+<main>
+  <div class="eyebrow">SpinNN · Track C</div>
+  <h1>LLG｜回る、そろう、記憶する</h1>
+  <p class="lead">Landau–Lifshitz–Gilbert（LLG）方程式は、磁化の向きが磁場に応じてどう変わるかを表します。Track C では、その向きを次のトークンへ渡せる内部状態として使います。</p>
+  <section aria-labelledby="motion-heading">
+    <h2 id="motion-heading">一定磁場での磁化の動き</h2>
+    <div class="panel demo">
+      <div>
+        <svg id="motion" viewBox="0 0 380 300" role="img" aria-label="磁場に対して回転し、減衰により磁場方向へ近づく磁化ベクトルの投影">
+          <defs><marker id="arrow-m" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#72e7d1"/></marker><marker id="arrow-b" markerWidth="7" markerHeight="7" refX="5.6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#ffd489"/></marker></defs>
+          <circle cx="190" cy="155" r="105" fill="none" stroke="#35435a"/>
+          <ellipse cx="190" cy="155" rx="105" ry="49" fill="none" stroke="#35435a" stroke-dasharray="4 4"/>
+          <line x1="190" y1="155" x2="190" y2="63" stroke="#ffd489" stroke-width="2" marker-end="url(#arrow-b)"/>
+          <text x="202" y="67" fill="#ffd489" font-size="14">磁場 b（+z）</text>
+          <polyline id="orbit-path" fill="none" stroke="#72e7d1" stroke-opacity=".55" stroke-width="2"/>
+          <line id="magnetization" x1="190" y1="155" stroke="#72e7d1" stroke-width="3" marker-end="url(#arrow-m)"/>
+          <circle cx="190" cy="155" r="3" fill="#f2f5fb"/>
+        </svg>
+        <div class="legend"><span class="cyan">↗ 磁化 m と軌跡</span><span class="gold">↑ 有効磁場 b</span></div>
+      </div>
+      <div class="controls">
+        <label for="alpha">減衰 α <output id="alpha-value"></output><input id="alpha" type="range" min="0" max=".4" step=".01" value=".12"></label>
+        <label for="time">無次元時間 τ <output id="time-value"></output><input id="time" type="range" min="0" max="24" step=".05" value="9"></label>
+        <div><button type="button" id="play">再生</button> <button type="button" id="rewind">初期位置に戻す</button></div>
+        <div class="readout" id="motion-readout"></div>
+      </div>
+    </div>
+    <p class="muted">α を 0 にすると磁場との角度を保って回転します。α を上げると、回転しながら磁場と同じ向きへ近づきます。図は三次元の軌跡を斜めから見た投影です。</p>
+  </section>
+  <section aria-labelledby="equation-heading">
+    <h2 id="equation-heading">式の二つの項</h2>
+    <div class="panel">
+      <div class="formula" aria-label="無次元の磁化の時間微分は、歳差項と減衰項の和にマイナスを掛け、一足すアルファ二乗で割ったもの">d<b>m</b>/dτ = −[<span class="cyan"><b>m</b> × <b>b</b></span> + <span class="gold">α <b>m</b> × (<b>m</b> × <b>b</b>)</span>] / (1 + α²)</div>
+      <div class="terms">
+        <p class="term"><strong>歳差</strong><br>磁場の軸の周りに向きを回します。</p>
+        <p class="term"><strong>減衰</strong><br>磁場とそろう方へ向きを変えます。二重外積は磁化の成分について非線形です。</p>
+      </div>
+      <p class="muted">両項とも磁化に直交するので、磁化の長さ |m| は 1 に保たれます。ここでは時間と磁場を無次元化しています。</p>
+    </div>
+  </section>
+  <section aria-labelledby="history-heading">
+    <h2 id="history-heading">同じトークンでも、前の状態で出力が変わる</h2>
+    <div class="panel">
+      <p>2 つの入力列は最後の磁場が同じです。最初の 2 入力だけを変え、最後に得られる磁化の x・y 成分を比べます。</p>
+      <div class="token-controls"><button id="carry" type="button" aria-pressed="true">状態を持ち越す</button><button id="reset" type="button" aria-pressed="false">毎トークンでリセット</button></div>
+      <svg id="history" viewBox="0 0 560 156" role="img" aria-label="入力系列 A と B の最後の x と y 成分の比較"></svg>
+      <div id="history-readout" class="readout" aria-live="polite"></div>
+    </div>
+    <div class="stack" aria-label="Orbit-9B への組み込み"><span>FFN 出力</span> → <span>8 入力へ射影</span> → <span><b>8 スピンを LLG 更新</b></span> → <span>x・y から 16 特徴</span> → <span>射影し 0.1 倍で残差加算</span></div>
+    <p class="muted">このデモは 1 スピンを表示し、減衰 0.02・更新間隔 1、一定の +z 成分と小さな横方向入力を使います。持ち越し版は直前の磁化から更新し、リセット版は毎回 +z から更新します。Orbit-9B での性能改善は、この動作例とは別に評価します。</p>
+  </section>
+  <footer><a href="orbit_llg.py">SpinNN の実装</a> · <a href="https://doi.org/10.1063/1.4899186">LLG の規約と数値モデル（MuMax3 原著）</a></footer>
+</main>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// Exact solution for a constant, nonzero effective field.
+function llg(m,b,t,alpha){
+  const magnitude=Math.hypot(...b), axis=b.map(x=>x/magnitude);
+  const q=m.reduce((sum,x,i)=>sum+x*axis[i],0);
+  const transverse=m.map((x,i)=>x-q*axis[i]), turn=cross(axis,transverse);
+  const angle=t*magnitude/(1+alpha*alpha), a=alpha*angle;
+  const c=Math.cosh(a), s=Math.sinh(a), d=c+q*s;
+  return axis.map((x,i)=>(x*(q*c+s)+Math.cos(angle)*transverse[i]+Math.sin(angle)*turn[i])/d);
+}
+const project = ([x,y,z]) => [190+105*x,155+48*y-93*z];
+const initial = [Math.sqrt(.84),0,.4];
+function drawMotion(){
+  const t=Number(get("time").value), a=Number(get("alpha").value);
+  get("alpha-value").value=a.toFixed(2);
+  get("time-value").value=t.toFixed(2);
+  const m=llg(initial,[0,0,1],t,a);
+  const [x,y]=project(m);
+  get("orbit-path").setAttribute("points",Array.from({length:161},(_,i)=>project(llg(initial,[0,0,1],t*i/160,a)).join(",")).join(" "));
+  get("magnetization").setAttribute("x2",x);
+  get("magnetization").setAttribute("y2",y);
+  get("motion-readout").textContent="磁場との角度 "+(Math.acos(Math.max(-1,Math.min(1,m[2])))*180/Math.PI).toFixed(1)+"°　|m| = "+Math.hypot(...m).toFixed(3);
+}
+let animation=null;
+function stop(){
+  if(animation!==null) cancelAnimationFrame(animation);
+  animation=null;
+  get("play").textContent="再生";
+}
+get("play").addEventListener("click",()=>{
+  if(animation!==null){stop();return;}
+  const slider=get("time"), from=Number(slider.value)>=24 ? 0 : Number(slider.value);
+  const start=performance.now();
+  get("play").textContent="一時停止";
+  function frame(now){
+    const time=Math.min(24,from+(now-start)/420);
+    slider.value=time;
+    drawMotion();
+    if(time>=24) stop(); else animation=requestAnimationFrame(frame);
+  }
+  animation=requestAnimationFrame(frame);
+});
+get("rewind").addEventListener("click",()=>{stop();get("time").value=0;drawMotion();});
+get("time").addEventListener("input",()=>{stop();drawMotion();});
+get("alpha").addEventListener("input",drawMotion);
+const histories = [[[.2,0,1],[0,.2,1],[.1,.05,1]],[[-.2,0,1],[0,-.2,1],[.1,.05,1]]];
+function states(carry){
+  const north=[0,0,1];
+  return histories.map(seq=>seq.reduce((m,b)=>llg(carry?m:north,b,1,.02),north));
+}
+function drawHistory(carry){
+  get("carry").setAttribute("aria-pressed",carry);
+  get("reset").setAttribute("aria-pressed",!carry);
+  const outputs=states(carry);
+  const colors=["#72e7d1","#ffd489"];
+  const baseline=280, scale=310;
+  get("history").innerHTML='<line x1="280" x2="280" y1="12" y2="127" stroke="#b0bdd1"/>'+
+    '<text x="280" y="148" text-anchor="middle" fill="#b0bdd1" font-size="12">0</text>'+
+    outputs.map((m,i)=>m.slice(0,2).map((value,j)=>{
+      const y=18+30*(2*i+j), w=Math.abs(value)*scale;
+      return '<text x="24" y="'+(y+13)+'" fill="#f2f5fb" font-size="15">'+["A","B"][i]+' · m'+["x","y"][j]+'</text>'+
+        '<rect x="'+(value<0?baseline-w:baseline)+'" y="'+y+'" width="'+w+'" height="17" rx="3" fill="'+colors[i]+'"/>'+
+        '<text x="475" y="'+(y+13)+'" fill="'+colors[i]+'" font-size="15">'+value.toFixed(3)+'</text>';
+    }).join("")).join("");
+  const distance=Math.hypot(outputs[0][0]-outputs[1][0],outputs[0][1]-outputs[1][1]);
+  get("history-readout").textContent="最後の x・y 出力の距離 "+distance.toFixed(3);
+}
+get("carry").addEventListener("click",()=>drawHistory(true));
+get("reset").addEventListener("click",()=>drawHistory(false));
+drawMotion();
+drawHistory(true);
+</script>
+</html>
